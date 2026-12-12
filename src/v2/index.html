@@ -975,7 +975,7 @@
               <p class="x-ovp"><span>纳斯达克</span><b>19,285.30</b><em class="x-up">+0.61%</em></p>
               <p class="x-ovp"><span>标普500</span><b>6,012.40</b><em class="x-up">+0.38%</em></p>
               <p class="x-ovp"><span>日经225</span><b>39,480.20</b><em class="x-dn">−0.27%</em></p>
-              <p class="x-ovp"><span>韩国综合</span><b>2,561.70</b><em class="x-dn">−0.54%</em></p>
+              <p class="x-ovp"><span>韩国KOSPI</span><b>2,561.70</b><em class="x-dn">−0.54%</em></p>
               <p class="x-ovp"><span>LME铜</span><b>9,846.00</b><em class="x-up">+0.85%</em></p>
             </div>
             <div class="x-ov" id="d-ov2" aria-label="大宗商品">
@@ -2492,11 +2492,11 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
         function emRow(x) {
           var t = EMT[x.type]; if (!t) return null;
           var f = x.i, p, chg, info = "—", ty = x.type;
-          if (ty === 64 || ty === 128 || ty === 8193 || ty === 8194) { p = f[1]; chg = f[2]; info = (f[3] / 1e4).toFixed(0) + " 万"; }
+          if (ty === 64 || ty === 128 || ty === 8193 || ty === 8194) { p = f[1]; chg = f[2]; info = "成交 " + (f[3] / 1e4).toFixed(0) + " 万"; }
           else if (ty === 4 || ty === 8) { p = f[0]; chg = f[3]; }
           else if (ty === 16 || ty === 32) { p = f[0]; chg = f[1]; }
           else if (ty === 8213 || ty === 8214) { p = f[1]; chg = f[2]; }
-          else { p = f[1]; chg = f[2]; info = (f[0] > 0 ? "+" : "") + (f[0] * 100).toFixed(2) + "%"; }
+          else { p = f[1]; chg = f[2]; info = "涨速 " + (f[0] > 0 ? "+" : "") + (f[0] * 100).toFixed(2) + "%"; }
           var code = x.code, sym = (x.mkt === 1 ? "sh" : /^(92|8|4)/.test(code) ? "bj" : "sz") + code, m = mkt(sym), tm = x.tm, hm = Math.floor(tm / 100);
           var st = window.__heroModel && window.__heroModel.stocks ? (emRow.ix || {})[sym] : null;
           var ts = String(1e6 + tm).slice(1);
