@@ -1,0 +1,34 @@
+# snapshot.json + index.json -> embed.json（页面内嵌的收盘快照，供离线回退与实时计算基准）
+import json
+S=json.load(open('snapshot.json'));I=json.load(open('index.json'))
+rows=[r for r in S['rows'] if not r.get('new')]
+names=sorted(set(S['ind'].values()))
+def bins(rs):
+    B=['跌停','≤-7%','-7~-5%','-5~-3%','-3~0%','平盘','0~3%','3~5%','5~7%','≥7%','涨停'];c=[0]*11
+    for r in rs:
+        x=r['chg']
+        if r['dt']:i=0
+        elif r['zt']:i=10
+        elif x<=-7:i=1
+        elif x<=-5:i=2
+        elif x<=-3:i=3
+        elif x<0:i=4
+        elif x==0:i=5
+        elif x<3:i=6
+        elif x<5:i=7
+        elif x<7:i=8
+        else:i=9
+        c[i]+=1
+    return dict(zip(B,c))
+def pick(r): return {k:r[k] for k in ('s','n','c','chg','amt','tr','nmc','ht','ind','up','dn')}
+T=S['date']
+zt=[pick(r) for r in rows if r['zt']];dt=[pick(r) for r in rows if r['dt']];zb=[pick(r) for r in rows if r['zb']]
+up=sum(1 for r in rows if r['chg']>0);dn=sum(1 for r in rows if r['chg']<0);fl=len(rows)-up-dn
+yz=S['ladderHist'][S['prev']];ych=[r['chg'] for r in rows if r['s'] in yz]
+E={'date':T,'prev':S['prev'],'index':I,'amt':S['amt'],'amtPrev':S['amtPrev'],'updn':[up,dn,fl],'bins':bins(rows),
+ 'zt':sorted(zt,key=lambda r:(-r['ht'],-r['amt'])),'dt':dt,'zb':zb,'yztAvg':round(sum(ych)/len(ych),2),'yztN':len(ych),
+ 'prom':S['prom'],'ladderHist':S['ladderHist'],'days':S['days'],
+ 'baseHeight':S['baseHeight'],'trend':S.get('trend'),  # 截至快照日收盘的连续涨停天数（>0）
+ 'indNames':names,'ind':{s:names.index(n) for s,n in S['ind'].items()}}
+json.dump(E,open('embed.json','w'),ensure_ascii=False,separators=(',',':'))
+import os;print(os.path.getsize('embed.json'),E['bins'],E['updn'],E['yztAvg'],len(zt),len(dt),len(zb))

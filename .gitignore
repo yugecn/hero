@@ -1,0 +1,4 @@
+kline*.json
+*.bak
+spot.json
+node_modules/
