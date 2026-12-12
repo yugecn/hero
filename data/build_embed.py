@@ -1,6 +1,16 @@
 # snapshot.json + index.json -> embed.json（页面内嵌的收盘快照，供离线回退与实时计算基准）
 import json
+try:
+    from pypinyin import lazy_pinyin, Style
+    def _py(n): return ''.join(x[0] for x in lazy_pinyin(n.replace('*',''),style=Style.FIRST_LETTER,errors=lambda t:[c for c in t]) if x).lower()
+except Exception:
+    def _py(n): return ''
 S=json.load(open('snapshot.json'));I=json.load(open('index.json'))
+try:
+    _NM={x['symbol']:x['name'] for x in json.load(open('spot.json'))}
+except Exception:
+    _NM={}
+def _nm(r): return (r.get('n') or _NM.get(r['s'],'')).replace('|','')
 rows=[r for r in S['rows'] if not r.get('new')]
 names=sorted(set(S['ind'].values()))
 def bins(rs):
@@ -30,6 +40,8 @@ E={'date':T,'prev':S['prev'],'index':I,'amt':S['amt'],'amtPrev':S['amtPrev'],'up
  'prom':S['prom'],'ladderHist':S['ladderHist'],'days':S['days'],
  'baseHeight':S['baseHeight'],'trend':S.get('trend'),  # 截至快照日收盘的连续涨停天数（>0）
  'codes':{k:''.join(sorted(r['s'][2:] for r in S['rows'] if r['s'][:2]==k)) for k in ('sh','sz','bj')},  # 全A代码表（6位连写），供腾讯批量行情
+ 'names':{k:'|'.join(_nm(r) for r in sorted((r for r in S['rows'] if r['s'][:2]==k),key=lambda r:r['s'])) for k in ('sh','sz','bj')},  # 与 codes 同序的名称，供个股搜索
+ 'py':{k:'|'.join(_py(_nm(r)) for r in sorted((r for r in S['rows'] if r['s'][:2]==k),key=lambda r:r['s'])) for k in ('sh','sz','bj')},  # 拼音首字母
  'indNames':names,'ind':{s:names.index(n) for s,n in S['ind'].items()}}
 json.dump(E,open('embed.json','w'),ensure_ascii=False,separators=(',',':'))
 import os;print(os.path.getsize('embed.json'),E['bins'],E['updn'],E['yztAvg'],len(zt),len(dt),len(zb))
