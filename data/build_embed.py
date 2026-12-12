@@ -29,6 +29,7 @@ E={'date':T,'prev':S['prev'],'index':I,'amt':S['amt'],'amtPrev':S['amtPrev'],'up
  'zt':sorted(zt,key=lambda r:(-r['ht'],-r['amt'])),'dt':dt,'zb':zb,'yztAvg':round(sum(ych)/len(ych),2),'yztN':len(ych),
  'prom':S['prom'],'ladderHist':S['ladderHist'],'days':S['days'],
  'baseHeight':S['baseHeight'],'trend':S.get('trend'),  # 截至快照日收盘的连续涨停天数（>0）
+ 'codes':{k:''.join(sorted(r['s'][2:] for r in S['rows'] if r['s'][:2]==k)) for k in ('sh','sz','bj')},  # 全A代码表（6位连写），供腾讯批量行情
  'indNames':names,'ind':{s:names.index(n) for s,n in S['ind'].items()}}
 json.dump(E,open('embed.json','w'),ensure_ascii=False,separators=(',',':'))
 import os;print(os.path.getsize('embed.json'),E['bins'],E['updn'],E['yztAvg'],len(zt),len(dt),len(zb))
