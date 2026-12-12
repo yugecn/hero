@@ -43,5 +43,13 @@ E={'date':T,'prev':S['prev'],'index':I,'amt':S['amt'],'amtPrev':S['amtPrev'],'up
  'names':{k:'|'.join(_nm(r) for r in sorted((r for r in S['rows'] if r['s'][:2]==k),key=lambda r:r['s'])) for k in ('sh','sz','bj')},  # 与 codes 同序的名称，供个股搜索
  'py':{k:'|'.join(_py(_nm(r)) for r in sorted((r for r in S['rows'] if r['s'][:2]==k),key=lambda r:r['s'])) for k in ('sh','sz','bj')},  # 拼音首字母
  'indNames':names,'ind':{s:names.index(n) for s,n in S['ind'].items()}}
+try:
+    TH=json.load(open('ths.json'))
+    if TH.get('date')==T and TH.get('nzt'):
+        for r in E['zt']:
+            v=TH['r'].get(r['s'][2:])
+            if v: r['r']=v[0]; r['fd']=v[1]
+        zs=set(TH['zb']); E['zb']=[r for r in E['zb'] if r['s'][2:] in zs]; E['zbSrc']='同花顺'
+except FileNotFoundError: pass
 json.dump(E,open('embed.json','w'),ensure_ascii=False,separators=(',',':'))
 import os;print(os.path.getsize('embed.json'),E['bins'],E['updn'],E['yztAvg'],len(zt),len(dt),len(zb))
