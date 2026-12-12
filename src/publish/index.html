@@ -3539,14 +3539,37 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
           c = c.trim().toLowerCase(); if (/^(sh|sz|bj)\d{6}$/.test(c)) return c; if (!/^\d{6}$/.test(c)) return null;
           return (/^[569]/.test(c) && !/^920/.test(c) ? "sh" : /^[0123]/.test(c) ? "sz" : "bj") + c;
         }
+        var PFQ = {}, PFT = {}, PFQt = "";
+        function pfFetch(codes) {
+          var now = Date.now(); codes = codes.filter(function (c) { return !PFT[c] || now - PFT[c] > 30000; }); if (!codes.length) return;
+          codes.forEach(function (c) { PFT[c] = now; });
+          var sc = document.createElement("script"), fin = false, tm;
+          function done(ok) {
+            if (fin) return; fin = true; clearTimeout(tm); if (sc.parentNode) sc.parentNode.removeChild(sc);
+            var n = 0;
+            codes.forEach(function (c) {
+              var v = ok && window["v_" + c], f = v ? String(v).split("~") : null;
+              if (f && f.length > 32 && (+f[3] > 0 || +f[4] > 0)) { PFQ[c] = { s: c, n: f[1], c: +f[3] > 0 ? +f[3] : +f[4], chg: +f[32] || 0 }; n++; var t = f[30] || ""; if (t.length >= 14) PFQt = t.slice(8, 10) + ":" + t.slice(10, 12) + ":" + t.slice(12, 14); }
+            });
+            if (typeof HS === "function") HS("持仓-报价(腾讯)", n > 0, n ? null : "无返回");
+            if (n) rPf();
+          }
+          sc.charset = "gbk"; sc.src = "https://qt.gtimg.cn/q=" + codes.join(",") + "&r=" + Math.random();
+          sc.onload = function () { done(true); }; sc.onerror = function () { done(false); };
+          tm = setTimeout(function () { done(false); }, 8000); document.head.appendChild(sc);
+        }
         function rPf() {
           var q = {}, L = lists(), m = curM(), got = 0, miss = 0;
+          Object.keys(PFQ).forEach(function (k) { q[k] = PFQ[k]; });
+          if (m && m.stocks) m.stocks.forEach(function (x) { q[x.s] = x; });
           L.zt.concat(L.zb, L.dt).forEach(function (x) { q[x.s] = x; });
+          var need = PF.filter(function (h) { return !q[h.s]; }).map(function (h) { return h.s; });
+          if (need.length) pfFetch(need);
           var all = PF.map(function (h, i) { var x = q[h.s]; if (x) got++; else miss++; return { h: h, i: i, x: x }; });
           var ql = PQ.toLowerCase(), rows = all.filter(function (o) { return !ql || (o.h.s + (o.x ? o.x.n : "")).toLowerCase().indexOf(ql) >= 0; });
           $("z-pf-cnt").textContent = "(" + rows.length + "/" + PF.length + "只)";
           $("z-pf-clr").disabled = !PQ;
-          $("z-pf-bar").textContent = "行情更新：" + ((m && m.time) || "15:00:00") + " · 已刷新 " + got + " 个标的 · 缺失 " + miss + " 个";
+          $("z-pf-bar").textContent = "行情更新：" + ((m && m.time) || PFQt || "15:00:00") + " · 已刷新 " + got + " 个标的 · 缺失 " + miss + " 个";
           if (!rows.length) {
             $("z-pf-t").innerHTML = '<div class="x-pf-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>' +
               (PF.length ? "<b>没有匹配的持仓</b><span>换个关键词，或点「清空搜索」</span>" : "<b>还没有添加持仓</b><span>点击上方「添加股票」开始</span>") + "</div>";
