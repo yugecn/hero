@@ -4028,11 +4028,22 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
           [["zt", "涨停"], ["zb", "炸板"], ["dt", "跌停"]].forEach(function (k) { (L[k[0]] || []).forEach(function (y) { if (y.s === x.s) { tag = k[1]; h = y.ht || 0; } }); });
           var t = x.n + "（" + c + "）";
           if (x.chg != null && isFinite(x.chg)) t += (m.time ? "现报 " : "收盘 ") + (x.c > 0 ? qaF(x.c) + " 元，" : "") + qaS(x.chg);
-          else t += "：当日报价还没加载到（实时行情拉取后即可显示）";
+          else t += "：正在取报价…";
           if (x.amt) t += "，成交 " + qaF(x.amt / 1e4, 2) + " 亿";
           var ind = indN(x); if (ind && ind !== "—") t += "，所属 " + ind;
           if (tag) t += "。今天" + tag + (tag === "涨停" && h > 1 ? "，" + h + " 连板" : "");
           return t + "。K 线、量价和支撑压力位在「个股分析」里。";
+        }
+        function qaQuote(x, cb) {
+          var sym = x.s, sc = document.createElement("script"), fin = false, tm;
+          function done(ok) {
+            if (fin) return; fin = true; clearTimeout(tm); if (sc.parentNode) sc.parentNode.removeChild(sc);
+            var v = ok && window["v_" + sym], f = v ? String(v).split("~") : null;
+            if (f && f.length > 37 && (+f[3] > 0 || +f[4] > 0)) cb({ s: x.s, n: f[1] || x.n, c: +f[3] > 0 ? +f[3] : +f[4], chg: +f[32] || 0, amt: +f[37] || 0, ind: x.ind });
+          }
+          sc.charset = "gbk"; sc.src = "https://qt.gtimg.cn/q=" + sym + "&r=" + Math.random();
+          sc.onload = function () { done(true); }; sc.onerror = function () { done(false); };
+          tm = setTimeout(function () { done(false); }, 8000); document.head.appendChild(sc);
         }
         function qa(q) {
           var m = curM(); if (!m) return "数据还在加载，稍等几秒再问我。";
@@ -4074,8 +4085,9 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
           q = q.trim(); if (!q) return; say(q, 1);
           setTimeout(function () {
             var t; try { t = ANS[q] || qa(q); } catch (e) { t = "这题算崩了，换个问法试试。"; }
-            say(t, 0);
+            say(t, 0); var bub = $("z-chat").lastChild;
             var st = null; try { if (!ANS[q] && !/情绪|最高板|连板|板块|涨停|跌停|炸板|成交|指数|晋级|明天/.test(q)) st = qaStock(q); } catch (e) {}
+            if (st && !(st.chg != null && st.c > 0)) qaQuote(st, function (x) { try { bub.textContent = qaStockAns(x, curM() || {}); } catch (e) {} });
             if (st) { var a = document.createElement("a"); a.className = "link x-msg"; a.href = "#stock?code=" + st.s.slice(-6); a.textContent = "打开 " + st.n + " 个股分析 ›"; $("z-chat").appendChild(a); $("z-chat").scrollTop = 1e6; }
             var m = curM(); $("z-chat-src").textContent = m ? (m.time ? "实时 " + m.time : "收盘 " + (m.date || SNAP.date)) : "基于当日数据";
           }, 300);
