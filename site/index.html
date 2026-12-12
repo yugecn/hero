@@ -4472,5 +4472,19 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
         window.__ghData = { loadDnq: loadDnq, loadCf: loadCf };
       })();
     </script>
-  </body>
+      <script>
+      /* 表单提交垫片：沙箱 iframe 无 allow-forms，原生 submit 被拦截 */
+      (function () {
+        document.addEventListener("click", function (e) {
+          var b = e.target && e.target.closest && e.target.closest('button[type="submit"],button:not([type]),input[type="submit"]');
+          if (!b || b.disabled) return;
+          var f = b.form || b.closest("form"); if (!f) return;
+          e.preventDefault();
+          if (f.checkValidity && !f.checkValidity()) { if (f.reportValidity) f.reportValidity(); return; }
+          var ev; try { ev = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: b }); } catch (er) { ev = new Event("submit", { bubbles: true, cancelable: true }); }
+          f.dispatchEvent(ev);
+        }, true);
+      })();
+    </script>
+</body>
 </html>
