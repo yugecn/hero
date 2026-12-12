@@ -721,6 +721,7 @@
       .x-sk-ro { font: var(--type-caption); color: var(--text-secondary); font-variant-numeric: tabular-nums; margin: 0 0 4px !important; min-height: 1.4em; overflow-wrap: anywhere; }
       .x-sk-cv { position: relative; height: 360px; min-width: 0; touch-action: pan-y; }
       .x-sk-cv canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+      .x-sk-cv canvas:active { cursor: grabbing; }
       .x-sk-rg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; }
       .x-sk-rg .btn { min-height: 44px; min-width: 52px; border-radius: var(--r-pill); }
       .x-sk-rg .btn[aria-pressed="true"] { background: var(--x-brand); color: #fff; border-color: var(--x-brand); }
@@ -940,6 +941,7 @@
       <a href="#dash"><svg class="x-ic" aria-hidden="true"><use href="#i-dash"/></svg>总台</a>
       <a href="#portfolio"><svg class="x-ic" aria-hidden="true"><use href="#i-bag"/></svg>持仓管家</a>
       <a href="#strategy"><svg class="x-ic" aria-hidden="true"><use href="#i-target"/></svg>选股</a>
+      <a href="#stock"><svg class="x-ic" aria-hidden="true"><use href="#i-search"/></svg>个股分析</a>
       <a href="#ladder"><svg class="x-ic" aria-hidden="true"><use href="#i-ladder"/></svg>连板排行</a>
       <a href="#lhb"><svg class="x-ic" aria-hidden="true"><use href="#i-trophy"/></svg>游资龙虎榜</a>
       <a href="#concept"><svg class="x-ic" aria-hidden="true"><use href="#i-layers"/></svg>概念板块</a>
@@ -1793,7 +1795,11 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
   };
 
   /* 7. 股吧人气榜（东财，POST，CORS 回显 Origin）——只返回代码与名次，名称由调用方用行情表补 */
-  HD.gubaRank = async function (size) {
+  HD.gubaRank = async function (size, _try) {
+    _try = _try || 0;
+    try { return await HD._gubaRank(size); } catch (e) { if (_try >= 2) throw e; await new Promise(r => setTimeout(r, 1500 * (_try + 1))); return HD.gubaRank(size, _try + 1); }
+  };
+  HD._gubaRank = async function (size) {
     const j = await HD.transport.json('https://emappdata.eastmoney.com/stockrank/getAllCurrentList', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ appId: 'appId01', globalId: '786e4c21-70dc-435a-93bb-38', marketType: '', pageNo: 1, pageSize: size || 50 })
@@ -1813,7 +1819,7 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
       if (code.startsWith('hf_')) out.push({ code, name: label, price: +f[0], chg: +f[1], kind: 'commodity' });
       else out.push({ code, name: label, price: +f[3], chg: +f[32], kind: 'index' });
     }
-    try { const g = await HD.globalEM(); if (root.HS) root.HS('外围-日韩欧(东财)', true); g.forEach(x => out.push(x)); } catch (e) { if (root.HS) root.HS('外围-日韩欧(东财)', false, e && e.message); }
+    try { const g = await HD.globalEM(); if (root.HS) root.HS('外围-日韩欧(腾讯/东财)', true); g.forEach(x => out.push(x)); } catch (e) { if (root.HS) root.HS('外围-日韩欧(腾讯/东财)', false, e && e.message); }
     return out;
   };
 
@@ -1845,7 +1851,20 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
 
   /* 12. 东财全球指数（push2 ulist，JSONP）：日经/韩国/德国/英国 */
   const GLB = [['100.N225', '日经225'], ['100.KS11', '韩国KOSPI'], ['100.GDAXI', '德国DAX'], ['100.FTSE', '富时100']];
+  const GLT = [['gzN225', '日经225'], ['gzKS11', '韩国KOSPI'], ['gzGDAXI', '德国DAX'], ['gzFTSE', '富时100']];
   HD.globalEM = async function () {
+    try {
+      const txt = await HD.transport.text('https://qt.gtimg.cn/q=' + GLT.map(x => x[0]).join(',') + '&r=' + Date.now(), 'gbk');
+      const out = [];
+      for (const [code, label] of GLT) {
+        const m = txt.match(new RegExp('v_' + code + '="([^"]*)"')); if (!m) continue;
+        const f = m[1].split('~'); if (+f[3] > 0 && isFinite(+f[5])) out.push({ code: f[0], name: label, price: +f[3], chg: +f[5], kind: 'index', ts: f[2] });
+      }
+      if (out.length >= 2) return out;
+    } catch (e) {}
+    return HD._globalEM();
+  };
+  HD._globalEM = async function () {
     const j = await HD.transport.jsonp(cb => 'https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&fields=f2,f3,f12,f14,f124&secids=' + GLB.map(x => x[0]).join(',') + '&cb=' + cb + '&_=' + Date.now());
     const by = {}; GLB.forEach(x => { by[x[0].split('.')[1]] = x[1]; });
     return ((j.data && j.data.diff) || []).filter(x => by[x.f12] && x.f2 > 0).map(x => ({ code: x.f12, name: by[x.f12], price: +x.f2, chg: +x.f3, kind: 'index', ts: x.f124 }));
@@ -3121,7 +3140,7 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
           return A.map(function (a) { var x = live[a.s]; return x ? { s: a.s, n: x.n || a.n, py: a.py, chg: x.chg, c: x.c, amt: x.amt } : a; });
         }
         function skFind(c) { var P = skPool(); for (var i = 0; i < P.length; i++) if (P[i].s.slice(-6) === c) return P[i]; return null; }
-        function skGo(c) { location.hash = "#stock?code=" + c; }
+        function skGo(c) { var h = "#stock?code=" + c; if (location.hash === h) skRoute(); else location.hash = h; }
         /* 其它模块的入口：传入代码，进入详情 */
         function rSk(code) { var c = skCode(code); if (c) setTimeout(function () { skGo(c); }, 0); }
         function skCur() { return SK.q && SK.q.p > 0 ? SK.q.p : SK.K && SK.K.length ? SK.K[SK.K.length - 1].c : null; }
@@ -3156,7 +3175,7 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
           [].forEach.call($("z-sk-ac").children, function (li, j) { li.setAttribute("aria-selected", String(j === i)); if (j === i && li.scrollIntoView) li.scrollIntoView({ block: "nearest" }); });
           $("z-sk-in").setAttribute("aria-activedescendant", "z-sk-o" + i);
         }
-        function skPick(o) { SK.sel = o.c; $("z-sk-in").value = (o.n ? o.n + " " : "") + o.c; skAc(false); skBtns(); }
+        function skPick(o) { SK.sel = o.c; $("z-sk-in").value = (o.n ? o.n + " " : "") + o.c; skAc(false); skBtns(); $("z-sk-in").blur(); skGo(o.c); }
 
         /* 落地页：市场焦点与最近浏览 */
         function skPill(c, n, chg) { return '<a class="x-skp" href="#stock?code=' + c + '"><b>' + esc(n || c) + "</b><small>" + c + "</small>" + (chg == null || !isFinite(chg) ? "" : '<span class="' + cls(chg) + '">' + sg(chg) + "%</span>") + "</a>"; }
@@ -3464,6 +3483,7 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
             var open = !$("z-sk-ac").hidden;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!open) skAc(true); else if (SK.m.length) skAct((SK.act + (e.key === "ArrowDown" ? 1 : SK.m.length - 1)) % SK.m.length); e.preventDefault(); }
             else if (e.key === "Escape" && open) { skAc(false); e.stopPropagation(); }
+            else if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); var M2 = open ? SK.m : skMatch(ip.value), o2 = M2[open && SK.act >= 0 ? SK.act : 0]; if (o2) skPick(o2); else toast(ip.value.trim() ? "未找到匹配股票，可直接输入 6 位代码" : "请输入股票代码或名称"); }
           });
           $("z-sk-ac").addEventListener("mousedown", function (e) { e.preventDefault(); });
           $("z-sk-ac").addEventListener("click", function (e) { var li = e.target.closest("li[data-i]"); if (li) skPick(SK.m[+li.getAttribute("data-i")]); });
@@ -3892,6 +3912,7 @@ window.HSdraw = function(){ var el=document.getElementById("z-hs"); if(!el) retu
           }
           grLoad();
           setInterval(function () { if (!document.hidden && !document.querySelector('.x-mod[data-route="hot"]').hidden) grLoad(); }, 300000);
+          window.addEventListener("hashchange", function () { if (!GR && location.hash.split("?")[0] === "#hot") grLoad(); });
           function htSel(b) { [].forEach.call($("z-ht-tabs").querySelectorAll("[data-ht]"), function (t) { t.setAttribute("aria-selected", String(t === b)); t.tabIndex = t === b ? 0 : -1; }); draw(+b.getAttribute("data-ht")); }
           $("z-ht-tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-ht]"); if (b) htSel(b); });
           $("z-ht-tabs").addEventListener("keydown", function (e) { var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault(); var T = this.querySelectorAll("[data-ht]"), i = [].indexOf.call(T, document.activeElement); var n = T[((i < 0 ? 0 : i) + d + T.length) % T.length]; htSel(n); n.focus(); });
