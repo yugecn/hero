@@ -45,11 +45,11 @@ E={'date':T,'prev':S['prev'],'index':I,'amt':S['amt'],'amtPrev':S['amtPrev'],'up
  'indNames':names,'ind':{s:names.index(n) for s,n in S['ind'].items()}}
 try:
     TH=json.load(open('ths.json'))
-    if TH.get('date')==T and TH.get('nzt'):
+    if TH.get('date')==T and TH.get('zb') is not None:
         for r in E['zt']:
             v=TH['r'].get(r['s'][2:])
             if v: r['r']=v[0]; r['fd']=v[1]
-        zs=set(TH['zb']); E['zb']=[r for r in E['zb'] if r['s'][2:] in zs]; E['zbSrc']='同花顺'
+        zs=set(TH['zb']); E['zb']=[r for r in E['zb'] if r['s'][2:] in zs]; E['zbSrc']=TH.get('src','同花顺')
 except FileNotFoundError: pass
 json.dump(E,open('embed.json','w'),ensure_ascii=False,separators=(',',':'))
 import os;print(os.path.getsize('embed.json'),E['bins'],E['updn'],E['yztAvg'],len(zt),len(dt),len(zb))

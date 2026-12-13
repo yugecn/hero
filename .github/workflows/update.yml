@@ -1,0 +1,31 @@
+name: 收盘快照
+on:
+  schedule:
+    - cron: '10 8 * * 1-5'   # 北京 16:10
+    - cron: '40 9 * * 1-5'   # 北京 17:40 补跑（已更新则跳过）
+  workflow_dispatch:
+    inputs:
+      force: {description: '忽略交易日判断(1=是)', default: '0'}
+permissions:
+  contents: write
+concurrency: {group: snap, cancel-in-progress: false}
+jobs:
+  snap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q pypinyin
+      - name: 生成快照
+        env:
+          FORCE: ${{ github.event.inputs.force }}
+          THS_KEY: ${{ secrets.THS_KEY }}
+        run: python data/ci.py
+      - name: 提交
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898283+github-actions[bot]@users.noreply.github.com
+          git add latest.json meta.json history
+          git diff --cached --quiet && echo 无变化 || (git commit -qm "快照 $(python -c "import json;print(json.load(open('meta.json'))['date'])")" && git push)
